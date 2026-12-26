@@ -8,7 +8,7 @@
 #include <stdio.h>
 #include <stdarg.h>
 #include <unistd.h>
-#include <mach/mach_vm.h>
+#include <mach/mach.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <mach-o/dyld.h>
 
@@ -252,9 +252,9 @@ static void iosurf_dump_state(const char *tag, uint64_t pa, uint64_t size, uint6
 static uint64_t iosurf_safe_read64(void *addr, bool *ok)
 {
 	uint64_t value = 0;
-	mach_vm_size_t outSize = 0;
-	kern_return_t kr = mach_vm_read_overwrite(mach_task_self(),
-		(mach_vm_address_t)addr, sizeof(value), (mach_vm_address_t)&value, &outSize);
+	vm_size_t outSize = 0;
+	kern_return_t kr = vm_read_overwrite(mach_task_self(),
+		(vm_address_t)addr, sizeof(value), (vm_address_t)&value, &outSize);
 	if (ok) *ok = (kr == KERN_SUCCESS && outSize == sizeof(value));
 	return value;
 }
