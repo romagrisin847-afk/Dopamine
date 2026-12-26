@@ -7,6 +7,7 @@
 #import <IOSurface/IOSurfaceRef.h>
 #include <stdio.h>
 #include <stdarg.h>
+#include <unistd.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <mach-o/dyld.h>
 
@@ -210,6 +211,8 @@ static void iosurf_log(const char *fmt, ...)
 			va_start(ap, fmt);
 			vfprintf(f, fmt, ap);
 			va_end(ap);
+			fflush(f);
+			fsync(fileno(f));
 			fclose(f);
 		}
 	}
@@ -224,9 +227,9 @@ static void iosurf_dump_state(const char *tag, uint64_t pa, uint64_t size, uint6
 			kread64(desc + 0x18), kread32(desc + 0x20), kread64(desc + 0x28), kread64(desc + 0x50),
 			kread64(desc + 0x60), kread32(desc + 0x68), kread64(desc + 0x70), kread8(desc + 0x88), kread64(desc + 0x90));
 		uint64_t rawVtable = kread64(desc);
-		uint64_t vtable = (rawVtable & 0x0000FFFFFFFFFFFFULL) | 0xFFFF000000000000ULL;
-		uint64_t mapMethod = iosurf_is_kaddr(vtable) ? kread64(vtable + 0x100) : 0;
-		uint64_t mapMethodClean = (mapMethod & 0x0000FFFFFFFFFFFFULL) | 0xFFFF000000000000ULL;
+		uint64_t vtable = 0xfffffff000000000ULL | (rawVtable & 0xFFFFFFFFULL);
+		uint64_t mapMethod = kread64(vtable + 0x100);
+		uint64_t mapMethodClean = 0xfffffff000000000ULL | (mapMethod & 0xFFFFFFFFULL);
 		iosurf_log("[IOSURF]   desc vtable raw=0x%llx clean=0x%llx map=0x%llx mapClean=0x%llx slide=0x%llx\n",
 			rawVtable, vtable, mapMethod, mapMethodClean, kconstant(slide));
 	}
