@@ -6,6 +6,7 @@
 #import <Foundation/Foundation.h>
 #import <IOSurface/IOSurfaceRef.h>
 #include <stdio.h>
+#include <stdarg.h>
 #import <CoreGraphics/CoreGraphics.h>
 #import <mach-o/dyld.h>
 
@@ -158,22 +159,45 @@ static bool iosurf_is_kaddr(uint64_t va)
 
 static int iosurf_debug_count = 0;
 
+static void iosurf_log(const char *fmt, ...)
+{
+	va_list ap;
+	va_start(ap, fmt);
+	vfprintf(stderr, fmt, ap);
+	va_end(ap);
+
+	static NSString *logPath = nil;
+	if (!logPath) {
+		NSString *docs = [NSSearchPathForDirectoriesInDomains(NSDocumentDirectory, NSUserDomainMask, YES) firstObject];
+		if (docs) logPath = [docs stringByAppendingPathComponent:@"iosurf.log"];
+	}
+	if (logPath) {
+		FILE *f = fopen(logPath.fileSystemRepresentation, "a");
+		if (f) {
+			va_start(ap, fmt);
+			vfprintf(f, fmt, ap);
+			va_end(ap);
+			fclose(f);
+		}
+	}
+}
+
 static void iosurf_dump_state(const char *tag, uint64_t pa, uint64_t size, uint64_t surface, uint64_t desc, uint64_t ranges)
 {
-	fprintf(stderr, "[IOSURF] %s pa=0x%llx size=0x%llx minSafe=%u surface=0x%llx desc=0x%llx ranges=0x%llx\n",
+	iosurf_log("[IOSURF] %s pa=0x%llx size=0x%llx minSafe=%u surface=0x%llx desc=0x%llx ranges=0x%llx\n",
 		tag, pa, size, gPrimitives.krwMinSafeReadSize, surface, desc, ranges);
 	if (iosurf_is_kaddr(desc)) {
-		fprintf(stderr, "[IOSURF]   desc +18=0x%llx +20=0x%x +28=0x%llx +50=0x%llx +60=0x%llx +68=0x%x +70=0x%llx +88=0x%x +90=0x%llx\n",
+		iosurf_log("[IOSURF]   desc +18=0x%llx +20=0x%x +28=0x%llx +50=0x%llx +60=0x%llx +68=0x%x +70=0x%llx +88=0x%x +90=0x%llx\n",
 			kread64(desc + 0x18), kread32(desc + 0x20), kread64(desc + 0x28), kread64(desc + 0x50),
 			kread64(desc + 0x60), kread32(desc + 0x68), kread64(desc + 0x70), kread8(desc + 0x88), kread64(desc + 0x90));
 	}
 	if (iosurf_is_kaddr(ranges)) {
-		fprintf(stderr, "[IOSURF]   ranges[0..3]=0x%llx 0x%llx 0x%llx 0x%llx\n",
+		iosurf_log("[IOSURF]   ranges[0..3]=0x%llx 0x%llx 0x%llx 0x%llx\n",
 			kread64(ranges), kread64(ranges + 8), kread64(ranges + 16), kread64(ranges + 24));
 	}
 	uint64_t surfRanges = IOSurface_get_ranges(surface);
 	uint64_t surfRangeCount = IOSurface_get_rangeCount(surface);
-	fprintf(stderr, "[IOSURF]   surfRanges=0x%llx count=%llu [0]=0x%llx [1]=0x%llx\n",
+	iosurf_log("[IOSURF]   surfRanges=0x%llx count=%llu [0]=0x%llx [1]=0x%llx\n",
 		surfRanges, surfRangeCount, iosurf_is_kaddr(surfRanges) ? kread64(surfRanges) : 0,
 		iosurf_is_kaddr(surfRanges) ? kread64(surfRanges + 8) : 0);
 }
@@ -205,7 +229,7 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 				uint64_t phys = vtophys(ttep_self(), (uint64_t)fakeRanges);
 				uint64_t kva = phystokv(phys);
 				if (log) {
-					fprintf(stderr, "[IOSURF] s0 ttep=0x%llx vtop=0x%llx kva=0x%llx\n", ttep_self(), phys, kva);
+					iosurf_log("[IOSURF] s0 ttep=0x%llx vtop=0x%llx kva=0x%llx\n", ttep_self(), phys, kva);
 				}
 				IOMemoryDescriptor_set_ranges(desc, kva);
 				break;
@@ -219,7 +243,7 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 					kallocRanges = kr;
 					IOMemoryDescriptor_set_ranges(desc, kr);
 				}
-				if (log) fprintf(stderr, "[IOSURF] s1 kalloc=0x%llx\n", kr);
+				if (log) iosurf_log("[IOSURF] s1 kalloc=0x%llx\n", kr);
 				break;
 			}
 			case 2: {
@@ -229,7 +253,7 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 					kwrite64(surfRanges, pa);
 					kwrite64(surfRanges + 8, size);
 				}
-				if (log) fprintf(stderr, "[IOSURF] s2 surfRanges=0x%llx\n", surfRanges);
+				if (log) iosurf_log("[IOSURF] s2 surfRanges=0x%llx\n", surfRanges);
 				break;
 			}
 			case 3: {
@@ -238,7 +262,7 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 					kwrite64(ranges, pa);
 					kwrite64(ranges + 8, size);
 				}
-				if (log) fprintf(stderr, "[IOSURF] s3 ranges=0x%llx\n", ranges);
+				if (log) iosurf_log("[IOSURF] s3 ranges=0x%llx\n", ranges);
 				break;
 			}
 		}
@@ -253,12 +277,12 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 		IOMemoryDescriptor_set_memRef(desc, 0);
 
 		if (log) {
-			fprintf(stderr, "[IOSURF] after patch desc+50=0x%llx desc+60=0x%llx\n", kread64(desc + 0x50), kread64(desc + 0x60));
+			iosurf_log("[IOSURF] after patch desc+50=0x%llx desc+60=0x%llx\n", kread64(desc + 0x50), kread64(desc + 0x60));
 			if (iosurf_is_kaddr(ranges)) {
-				fprintf(stderr, "[IOSURF] ranges now 0x%llx 0x%llx\n", kread64(ranges), kread64(ranges + 8));
+				iosurf_log("[IOSURF] ranges now 0x%llx 0x%llx\n", kread64(ranges), kread64(ranges + 8));
 			}
 			if (kallocRanges) {
-				fprintf(stderr, "[IOSURF] kalloc now 0x%llx 0x%llx\n", kread64(kallocRanges), kread64(kallocRanges + 8));
+				iosurf_log("[IOSURF] kalloc now 0x%llx 0x%llx\n", kread64(kallocRanges), kread64(kallocRanges + 8));
 			}
 		}
 
@@ -266,11 +290,11 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 		void *mapped = mappedSurfaceRef ? IOSurfaceGetBaseAddress(mappedSurfaceRef) : NULL;
 		uint64_t first = mapped ? *(volatile uint64_t *)mapped : 0;
 		if (log) {
-			fprintf(stderr, "[IOSURF] s%d mapped=%p first=0x%llx magic=0x%llx\n", strategy, mapped, first, magic);
+			iosurf_log("[IOSURF] s%d mapped=%p first=0x%llx magic=0x%llx\n", strategy, mapped, first, magic);
 		}
 		lastMapped = mapped;
 		if (mapped && first != magic) {
-			fprintf(stderr, "[IOSURF] SUCCESS strategy=%d pa=0x%llx size=0x%llx first=0x%llx\n", strategy, pa, size, first);
+			iosurf_log("[IOSURF] SUCCESS strategy=%d pa=0x%llx size=0x%llx first=0x%llx\n", strategy, pa, size, first);
 			*uaddr = mapped;
 			if (fakeRanges) {
 				cleanups = realloc(cleanups, ++cleanupsCount * sizeof(struct IOSurface_toCleanup));
@@ -280,11 +304,11 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 			}
 			return 0;
 		}
-		if (fakeRanges) free(fakeRanges);
-		if (mappedSurfaceRef) CFRelease(mappedSurfaceRef);
+		// Leak failed attempts: releasing a surface whose descriptor we patched
+		// makes iOS 27 free our fake ranges pointer and panic.
 	}
 
-	fprintf(stderr, "[IOSURF] ALL STRATEGIES FAILED pa=0x%llx size=0x%llx\n", pa, size);
+	iosurf_log("[IOSURF] ALL STRATEGIES FAILED pa=0x%llx size=0x%llx\n", pa, size);
 	*uaddr = lastMapped;
 	return 0;
 }
