@@ -340,8 +340,9 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 		}
 
 		if (log) {
-			iosurf_log("[IOSURF] after patch desc+50=0x%llx desc+60=0x%llx desc+28=0x%llx desc+70=0x%llx surf+150=0x%llx\n",
-				kread64(desc + 0x50), kread64(desc + 0x60), kread64(desc + 0x28), kread64(desc + 0x70), kread64(surface + 0x150));
+			iosurf_log("[IOSURF] after patch desc+18=0x%llx desc+50=0x%llx desc+60=0x%llx desc+28=0x%llx desc+70=0x%llx desc+90=0x%llx surf+150=0x%llx\n",
+				kread64(desc + 0x18), kread64(desc + 0x50), kread64(desc + 0x60), kread64(desc + 0x28),
+				kread64(desc + 0x70), kread64(desc + 0x90), kread64(surface + 0x150));
 			if (iosurf_is_kaddr(ranges)) {
 				iosurf_log("[IOSURF] ranges now 0x%llx 0x%llx\n", kread64(ranges), kread64(ranges + 8));
 			}
