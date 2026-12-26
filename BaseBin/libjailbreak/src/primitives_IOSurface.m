@@ -282,7 +282,7 @@ static uint64_t iosurf_safe_read64(void *addr, bool *ok)
 int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32_t cacheMode)
 {
 	void *lastMapped = NULL;
-	for (int strategy = 0; strategy < 7; strategy++) {
+	for (int strategy = 0; strategy < 6; strategy++) {
 		uint64_t magic = 0x4D4150494E470000ULL | (uint64_t)(strategy + 1);
 		BOOL noPremap = (strategy == 4 || strategy == 5);
 		mach_port_t surfaceMachPort = noPremap ?
@@ -292,7 +292,7 @@ int IOSurface_map_withCacheMode(uint64_t pa, uint64_t size, void **uaddr, uint32
 		uint64_t surface = IOSurfaceSendRight_get_surface(surfaceSendRight);
 		uint64_t desc = IOSurface_get_memoryDescriptor(surface);
 		uint64_t ranges = IOMemoryDescriptor_get_ranges(desc);
-		BOOL minimal = (strategy == 0 || strategy == 2 || strategy == 4 || strategy == 6);
+		BOOL minimal = (strategy == 0 || strategy == 2 || strategy == 4);
 		BOOL clearCache = (strategy == 2 || strategy == 3);
 		BOOL log = iosurf_debug_count < 96;
 		if (log) {
