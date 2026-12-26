@@ -248,17 +248,23 @@ static void iosurf_dump_state(const char *tag, uint64_t pa, uint64_t size, uint6
 			kread64(surface + 0x150), kread64(surface + 0x170), kread64(surface + 0x178));
 	}
 	if (iosurf_is_kaddr(desc)) {
-		uint64_t objs[3] = {kread64(desc + 0x18), kread64(desc + 0x28), kread64(desc + 0x70)};
-		const char *names[3] = {"desc+18", "desc+28", "desc+70"};
-		for (int i = 0; i < 3; i++) {
+		uint64_t obj18 = kread64(desc + 0x18);
+		uint64_t obj28 = kread64(desc + 0x28);
+		uint64_t obj70 = kread64(desc + 0x70);
+		uint64_t objs[5] = {obj18, obj28, obj70,
+			iosurf_is_kaddr(obj18) ? kread64(obj18 + 0x18) : 0,
+			iosurf_is_kaddr(obj28) ? kread64(obj28 + 0x18) : 0};
+		const char *names[5] = {"desc+18", "desc+28", "desc+70", "desc18->18", "desc28->18"};
+		for (int i = 0; i < 5; i++) {
 			uint64_t obj = objs[i];
 			if (!iosurf_is_kaddr(obj)) continue;
 			uint64_t rawVt = kread64(obj);
 			uint64_t vt = 0xfffffff000000000ULL | (rawVt & 0xFFFFFFFFULL);
 			iosurf_log("[IOSURF]   %s=0x%llx vt=0x%llx raw=0x%llx\n", names[i], obj, vt, rawVt);
-			iosurf_log("[IOSURF]     +00=0x%llx +08=0x%llx +10=0x%llx +18=0x%llx +20=0x%llx +28=0x%llx +30=0x%llx +38=0x%llx\n",
+			iosurf_log("[IOSURF]     +00=0x%llx +08=0x%llx +10=0x%llx +18=0x%llx +20=0x%llx +28=0x%llx +30=0x%llx +38=0x%llx +40=0x%llx +48=0x%llx\n",
 				kread64(obj), kread64(obj + 8), kread64(obj + 0x10), kread64(obj + 0x18),
-				kread64(obj + 0x20), kread64(obj + 0x28), kread64(obj + 0x30), kread64(obj + 0x38));
+				kread64(obj + 0x20), kread64(obj + 0x28), kread64(obj + 0x30), kread64(obj + 0x38),
+				kread64(obj + 0x40), kread64(obj + 0x48));
 		}
 	}
 }
